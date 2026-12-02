@@ -21,6 +21,8 @@ import { Step, Steps } from "./blog/steps";
 import { Takeaway, Takeaways } from "./blog/takeaways";
 import { ReRenderScope } from "./blog/rerender-scope";
 import { ScopeTable } from "./blog/scope-table";
+import { SsoFlowStepper } from "./blog/sso-flow-stepper";
+import { SsoSessionSimulator } from "./blog/sso-session-simulator";
 import {
   FormStateLocationDiagram,
   StateLocationDiagram,
@@ -80,6 +82,8 @@ const components = {
   Step,
   Steps,
   ScopeTable,
+  SsoFlowStepper,
+  SsoSessionSimulator,
   FormStateLocationDiagram,
   StateLocationDiagram,
   StateLocationFlow,

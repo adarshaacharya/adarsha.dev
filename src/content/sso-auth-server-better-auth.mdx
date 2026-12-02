@@ -1,0 +1,631 @@
+---
+title: "One Login for All Your Apps: Building an SSO Server with Better Auth"
+summary: "How to run one auth server that several separate apps log in through. The concept is single sign-on, and Better Auth 1.7 can be the identity provider. A working setup with an auth server and two apps, split into the server part and the app part, plus the errors you'll hit on the way."
+publishedAt: 2026-12-02
+draft: false
+---
+
+You have a few apps. Each one has its own login form, its own users table, and its own password reset flow. It would be simpler if one server owned the accounts and every app sent people there to sign in.
+
+That idea raises a few questions pretty quickly:
+
+- What is it even called?
+- Can Better Auth be that server, or can it only log in to someone else's?
+- Do the apps still need their own database?
+- What happens when someone clicks "Sign out"?
+
+This post answers all four by building it: one auth server and two apps on localhost, with [Better Auth](https://better-auth.com/) on every side. By the end, signing in to the first app signs you in to the second, and the second never shows a login form.
+
+The auth server is a Hono app and the two apps are Next.js. The examples assume you've set up Better Auth at least once. It doesn't cover SAML or logging in through a company's Okta. That's a different plugin, and it shows up below only so you can avoid it.
+
+## What this is called
+
+The names matter, mostly because searching with the wrong ones gets you nowhere.
+
+The experience is called single sign-on, or SSO. You log in once and every app knows who you are. The server that owns the accounts is the identity provider, IdP for short. Some docs call it the authorization server, which is the same box. Each app that trusts it instead of keeping its own passwords is a relying party, though most people just say client.
+
+You've used this many times, probably without calling it anything:
+
+- Sign in to Gmail, then open YouTube. You're already signed in, even though `youtube.com` and `google.com` are different domains. Both sent you through `accounts.google.com`.
+- One Microsoft account opens Outlook and Teams. The login page lives on Microsoft's own login domain, not inside either app.
+- One Atlassian account covers Jira, Confluence, and Trello, and the form you type your password into is at `id.atlassian.com`.
+- At work, you log in to the company's Okta or Google Workspace once in the morning, and Slack and the HR tool open without asking again.
+
+Each of those has one place that owns the password and a set of apps that trust it. That's the shape you're about to build.
+
+The two sides talk over OAuth 2.1 and OpenID Connect. OAuth covers "this app may act for this user". OpenID Connect (OIDC) sits on top and adds "and here is who the user is".
+
+The "Sign in with Google" button on somebody else's site is the same machinery pointed outward. Google is the IdP and that site is the relying party. The goal here is to be Google for your own apps.
+
+## Do you need this at all?
+
+If all your apps live on subdomains of one domain, like `app.example.com` and `admin.example.com`, there's a much cheaper trick. Better Auth can set its session cookie on the parent domain, and every subdomain reads the same session:
+
+```ts
+export const auth = betterAuth({
+  advanced: {
+    crossSubDomainCookies: {
+      enabled: true,
+      domain: "example.com",
+    },
+  },
+  trustedOrigins: ["https://app.example.com", "https://admin.example.com"],
+});
+```
+
+That's one Better Auth instance and one database, and you never touch OAuth. The docs do warn that any subdomain you don't fully trust can read that cookie too.
+
+It stops working the moment your apps are on different domains. `myshop.com` can't read a cookie from `myblog.com`, and no setting changes that. It also doesn't help if a mobile app or somebody else's product needs to log in through you. For those you need a real identity provider.
+
+## Three plugins with confusing names
+
+Better Auth has three plugins that sound like they do this.
+
+`sso` (`@better-auth/sso`) has the obvious name and it's the wrong one. It makes your app a client of a company's IdP, like Okta or Entra ID, over OIDC or SAML. That's for when enterprise customers want to log in with their own Okta. It doesn't make you a provider.
+
+`genericOAuth` also makes your app a client, this time of any OAuth or OIDC provider you write into the config.
+
+`oauthProvider` (`@better-auth/oauth-provider`) is the one that turns your Better Auth server into the provider.
+
+So the auth server gets `oauthProvider`, and every app gets `genericOAuth` pointed at it.
+
+<Callout variant="warning" title="Skip any tutorial that uses oidcProvider">
+  The older `oidcProvider` plugin was removed in Better Auth 1.7, which shipped in August 2026. A lot of posts and answers still use it. If you see `oidcProvider` or an `oauthApplication` table, the code is from before the switch.
+</Callout>
+
+Here is the whole login, one request at a time. Click through the first app, then switch to the second:
+
+<SsoFlowStepper />
+
+In the second run the login page never appears, because the browser still has the auth server's session cookie. The auth server sees it and hands back a code right away.
+
+Watch the session chips on the last step of each run, though. Every app still sets a session of its own. SSO doesn't mean one shared session, and that matters once someone tries to log out.
+
+## What you'll build
+
+There are two kinds of project here, and it helps to keep them apart in your head from the start.
+
+The auth server owns the users, the passwords, and the login page. It's a small [Hono](https://hono.dev/) server with no frontend build. The apps own none of that. Each one is a Next.js app with a "Sign in" button and a way to read who is signed in.
+
+<FileTree source={`sso-demo/
+  auth-server/                        → Hono, port 3000. Owns users and the login page
+    src/
+      auth.ts                         → Better Auth + oauthProvider
+      server.tsx                      → routes
+      pages.tsx                       → the login form
+      seed.ts                         → first user + OAuth clients
+  app-one/                            → Next.js, port 3001
+    src/
+      lib/auth.ts                     → Better Auth + genericOAuth
+      lib/auth-client.ts
+      app/api/auth/[...all]/route.ts  → mounts the auth endpoints
+      components/auth-buttons.tsx     → sign in, sign out
+      app/page.tsx                    → reads the session
+  app-two/                            → a copy of app-one, port 3002
+`} />
+
+Part 1 builds the server. Part 2 builds an app. Nothing in the app depends on the server being Hono, and nothing in the server knows the apps are Next.js. All they share is one URL, plus a client ID and secret.
+
+## Part 1: Build the auth server
+
+Everything in this part lives in `auth-server/`. Start with an empty folder and install the packages:
+
+<Terminal title="auth-server/">
+  <Command>pnpm add better-auth @better-auth/oauth-provider hono @hono/node-server</Command>
+  <Command>pnpm add -D tsx typescript @types/node@24</Command>
+</Terminal>
+
+Two settings before any code. Add `"type": "module"` to `package.json`, because the seed script further down uses top-level `await` and `tsx` stops with `ERR_REQUIRE_ASYNC_MODULE` without it. Then give the project a `tsconfig.json` whose last two options point JSX at Hono instead of React:
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "types": ["node"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "hono/jsx"
+  },
+  "include": ["src"]
+}
+```
+
+That's what lets the login page be a `.tsx` file later, rendered to HTML on the server.
+
+### The config
+
+The provider is built on top of the `jwt` plugin, which signs the ID tokens, so the config needs both:
+
+```ts
+// auth-server/src/auth.ts
+import { DatabaseSync } from "node:sqlite";
+import { betterAuth } from "better-auth";
+import { jwt } from "better-auth/plugins";
+import { oauthProvider } from "@better-auth/oauth-provider";
+
+export const auth = betterAuth({
+  baseURL: process.env.BETTER_AUTH_URL,
+  database: new DatabaseSync("./auth-server.db"),
+  emailAndPassword: { enabled: true },
+  // The JWT plugin ships its own /token route. OAuth clients use /oauth2/token.
+  disabledPaths: ["/token"],
+  plugins: [
+    jwt({ disableSettingJwtHeader: true }),
+    oauthProvider({
+      loginPage: "/sign-in",
+      consentPage: "/consent",
+      // Web clients must use https redirect URIs. Allow http://localhost in dev only.
+      allowInsecureRedirectUri: (url) =>
+        process.env.NODE_ENV !== "production" && url.hostname === "localhost",
+    }),
+  ],
+});
+```
+
+`loginPage` and `consentPage` are routes you build yourself. The plugin only decides when to send someone there.
+
+The database is Node's built-in `node:sqlite`, so there's nothing native to compile. It prints an experimental warning on Node 24. Use Postgres or whatever you already run for the real thing.
+
+The `.env` needs a secret of at least 32 characters and the public URL of the server:
+
+```bash
+# auth-server/.env
+BETTER_AUTH_SECRET=<output of: openssl rand -base64 32>
+BETTER_AUTH_URL=http://localhost:3000
+```
+
+Then create the tables. The CLI is just called `auth` now:
+
+<Terminal title="auth-server/">
+  <Command>npx auth@latest migrate --config src/auth.ts -y</Command>
+  <Output>🚀 migration was completed successfully!</Output>
+</Terminal>
+
+Besides the usual `user`, `session`, `account`, and `verification`, this adds `jwks` for the signing keys and seven `oauth*` tables. `oauthClient` is the one you'll look at most.
+
+### The server
+
+One route hands every `/api/auth/*` request to Better Auth:
+
+```tsx
+// auth-server/src/server.tsx
+import { serve } from "@hono/node-server";
+import { Hono } from "hono";
+import { auth } from "./auth";
+
+const app = new Hono();
+
+// Every Better Auth and OAuth endpoint lives under /api/auth.
+app.all("/api/auth/*", (c) => auth.handler(c.req.raw));
+
+serve({ fetch: app.fetch, port: 3000 }, () => {
+  console.log("auth server on http://localhost:3000");
+});
+```
+
+Start it and open `http://localhost:3000/api/auth/.well-known/openid-configuration`:
+
+<Terminal title="auth-server/">
+  <Command>npx tsx --env-file=.env src/server.tsx</Command>
+  <Output>auth server on http://localhost:3000</Output>
+</Terminal>
+
+That JSON is the discovery document. It tells a client where every other endpoint is, so it's the only URL the apps will need to know.
+
+### The login page
+
+When an app sends someone to `/oauth2/authorize` and they aren't logged in, the provider redirects to your `loginPage`. It puts the whole authorization request in the query string and signs it. You'll see `client_id`, `redirect_uri`, `state`, `code_challenge`, and at the end `exp` and `sig`. That's step 3 in the walkthrough above.
+
+So the login page has two jobs. It checks the password, and it hands that query string back to Better Auth so the flow can continue.
+
+The page itself is a plain form, written as a component:
+
+```tsx
+// auth-server/src/pages.tsx
+export function SignInPage({ error }: { error?: string }) {
+  return (
+    <html>
+      <head>
+        <title>Sign in</title>
+      </head>
+      <body>
+        <h1>Sign in to Acme</h1>
+        {/* No action attribute, so the form posts back to this URL, query string included. */}
+        <form method="post">
+          <input name="email" type="email" placeholder="Email" required />
+          <input name="password" type="password" placeholder="Password" required />
+          <button type="submit">Sign in</button>
+        </form>
+        {error && <p role="alert">{error}</p>}
+      </body>
+    </html>
+  );
+}
+```
+
+There's no client-side JavaScript in it. The browser submits the form the old way, and because the form has no `action`, the POST goes to the same URL the page was loaded from, signed query string and all.
+
+Two routes in `server.tsx` serve the page and handle that POST. Add them above the `serve()` call, and import `SignInPage` from `./pages`:
+
+```tsx
+// auth-server/src/server.tsx
+app.get("/sign-in", (c) => c.html(<SignInPage />));
+
+app.post("/sign-in", async (c) => {
+  const form = await c.req.parseBody();
+  const body = {
+    email: String(form.email),
+    password: String(form.password),
+    // The signed authorization request, passed back untouched.
+    oauth_query: new URL(c.req.url).search.slice(1),
+  };
+
+  const res = await auth.api.signInEmail({
+    body,
+    headers: c.req.raw.headers,
+    asResponse: true,
+  });
+  const data = await res.json();
+
+  if (!res.ok) return c.html(<SignInPage error={data.message} />, 401);
+
+  // Hand the new session cookie to the browser, then continue the OAuth flow.
+  for (const cookie of res.headers.getSetCookie()) {
+    c.header("set-cookie", cookie, { append: true });
+  }
+  return c.redirect(data.url ?? "/");
+});
+```
+
+The line that matters is `oauth_query`. With it in the body, the sign-in response includes a `url` that continues the OAuth flow, and the redirect sends the browser back to the app that started the login. A wrong password renders the same page again with "Invalid email or password" under the form.
+
+`body` is built as a variable first because `oauth_query` isn't part of `signInEmail`'s TypeScript type. Written inline as an object literal, it's a type error. The provider plugin reads the field at runtime either way.
+
+If your login page is a React app that calls the Better Auth client from the browser instead, add `oauthProviderClient()` from `@better-auth/oauth-provider/client` to its plugins. The plugin's source is about forty lines, and all it does is attach `oauth_query` to every POST.
+
+A consent page has the same shape. It posts `{ accept: true, oauth_query }` to `/api/auth/oauth2/consent` and follows the `url` it gets back. Your own apps will skip consent entirely, which is next.
+
+### Register the apps
+
+Each app needs a client ID, a client secret, and an exact list of URLs the provider is allowed to redirect to. You can't type these into a config file. They live in the `oauthClient` table, and you create them through the API:
+
+```ts
+// auth-server/src/seed.ts
+import { auth } from "./auth";
+
+// adminCreateOAuthClient is server-only, but it still wants a session.
+// Sign up the first user and reuse the session cookie it hands back.
+const { headers: signUpHeaders } = await auth.api.signUpEmail({
+  body: {
+    name: "Adarsha",
+    email: "me@example.com",
+    password: "correct-horse-battery",
+  },
+  returnHeaders: true,
+});
+
+const headers = new Headers({
+  cookie: signUpHeaders.getSetCookie().map((c) => c.split(";")[0]).join("; "),
+});
+
+const apps = [
+  { name: "App One", url: "http://localhost:3001" },
+  { name: "App Two", url: "http://localhost:3002" },
+];
+
+for (const app of apps) {
+  const client = await auth.api.adminCreateOAuthClient({
+    headers,
+    body: {
+      client_name: app.name,
+      redirect_uris: [`${app.url}/api/auth/callback/acme`],
+      post_logout_redirect_uris: [`${app.url}/`],
+      // Both are admin-only flags. Set them on first-party apps only.
+      skip_consent: true,
+      enable_end_session: true,
+    },
+  });
+  console.log(app.name, client.client_id, client.client_secret);
+}
+```
+
+Run it once:
+
+<Terminal title="auth-server/">
+  <Command>npx tsx --env-file=.env src/seed.ts</Command>
+</Terminal>
+
+It prints a client ID and secret for each app. The secret is shown once and never again, so copy it when the script runs.
+
+`skip_consent` removes the "Allow this app to access your account?" screen. That screen makes sense when a stranger's app wants your users' data. It's noise when both sides are yours. `enable_end_session` lets the app log the user out of the auth server too, which the sign-out section below depends on.
+
+That's the whole auth server: a config file, a server with three routes, a login form, and a script you run once.
+
+## Part 2: Wire up an app
+
+Now switch folders, and frameworks. Everything in this part lives in `app-one/`.
+
+The app can be any JavaScript framework Better Auth supports: Next.js, Nuxt, SvelteKit, Astro, React Router, or a plain React frontend with its own backend. The examples use Next.js because it's the most common choice and it keeps the code short. In another framework the config file below stays the same. What changes is how you mount the handler and how you read the session on the server, and the [installation guide](https://better-auth.com/docs/installation) shows both for each framework.
+
+If you don't have a Next.js app yet, create one with TypeScript, the App Router, and a `src/` directory:
+
+<Terminal title="sso-demo/">
+  <Command>npx create-next-app@latest app-one --ts --app --src-dir</Command>
+</Terminal>
+
+Inside it, the app needs one package from the auth world and nothing from the provider:
+
+<Terminal title="app-one/">
+  <Command>pnpm add better-auth</Command>
+  <Command>pnpm add -D @types/node@24</Command>
+</Terminal>
+
+The second line is there because the `@types/node` that `create-next-app` installs is too old to know about `node:sqlite`.
+
+### The config
+
+Each app is its own Better Auth instance with its own database. It has no password login at all. Its only way in is a provider called `acme`, which is your auth server:
+
+```ts
+// app-one/src/lib/auth.ts
+import { DatabaseSync } from "node:sqlite";
+import { betterAuth } from "better-auth";
+import { genericOAuth } from "better-auth/plugins";
+
+export const auth = betterAuth({
+  baseURL: process.env.BETTER_AUTH_URL,
+  database: new DatabaseSync(process.env.DATABASE_FILE!),
+  advanced: {
+    // Cookies ignore ports, so every app on localhost needs its own prefix.
+    cookiePrefix: process.env.COOKIE_PREFIX,
+  },
+  plugins: [
+    genericOAuth({
+      config: [
+        {
+          providerId: "acme",
+          clientId: process.env.ACME_CLIENT_ID!,
+          clientSecret: process.env.ACME_CLIENT_SECRET,
+          // The provider registers clients as client_secret_basic by default.
+          authentication: "basic",
+          discoveryUrl:
+            "http://localhost:3000/api/auth/.well-known/openid-configuration",
+          scopes: ["openid", "profile", "email"],
+          // Where the auth server sends the browser after it ends its own session.
+          postLogoutRedirectURI: "/",
+        },
+      ],
+    }),
+  ],
+});
+```
+
+The `discoveryUrl` is the one thing this file knows about the auth server. The `providerId` ends up in the callback URL, `/api/auth/callback/acme`, and that has to match the `redirect_uris` the seed script registered, character for character.
+
+The values come from `.env.local`, and this is where the seed script's output goes:
+
+```bash
+# app-one/.env.local
+APP_NAME="App One"
+BETTER_AUTH_URL=http://localhost:3001
+BETTER_AUTH_SECRET=<a different secret per app>
+DATABASE_FILE=./app-one.db
+COOKIE_PREFIX=app-one
+ACME_CLIENT_ID=<from the seed script>
+ACME_CLIENT_SECRET=<from the seed script>
+```
+
+The app has its own tables to create. Next.js keeps its env in `.env.local`, so hand that file to the CLI:
+
+<Terminal title="app-one/">
+  <Command>node --env-file=.env.local $(which npx) auth@latest migrate --config src/lib/auth.ts -y</Command>
+</Terminal>
+
+Then mount the endpoints. In Next.js that's a catch-all route:
+
+```ts
+// app-one/src/app/api/auth/[...all]/route.ts
+import { toNextJsHandler } from "better-auth/next-js";
+import { auth } from "@/lib/auth";
+
+export const { GET, POST } = toNextJsHandler(auth);
+```
+
+This is the same job `app.all("/api/auth/*")` did on the Hono side. It also gives the app its `/api/auth/callback/acme` endpoint, which is where the auth server sends the browser back.
+
+### The sign-in button
+
+The browser side needs a client. There's nothing to configure, because it talks to its own origin:
+
+```ts
+// app-one/src/lib/auth-client.ts
+import { createAuthClient } from "better-auth/react";
+
+export const authClient = createAuthClient();
+```
+
+The buttons are two small components:
+
+```tsx
+// app-one/src/components/auth-buttons.tsx
+"use client";
+
+import { authClient } from "@/lib/auth-client";
+
+export function SignInButton() {
+  return (
+    <button
+      onClick={() => authClient.signIn.social({ provider: "acme", callbackURL: "/" })}
+    >
+      Sign in with Acme
+    </button>
+  );
+}
+
+export function SignOutButton() {
+  return <button onClick={() => authClient.signOut()}>Sign out</button>;
+}
+```
+
+There's no form here and no password field. `signIn.social` is the same call you'd make for GitHub or Google. It asks the app's server for the authorization URL and sends the browser there, which is step 1 of the walkthrough. Your own auth server is just another social provider now.
+
+### Reading the session
+
+On the server, the session comes from the app's own cookie:
+
+```tsx
+// app-one/src/app/page.tsx
+import { Suspense } from "react";
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
+import { SignInButton, SignOutButton } from "@/components/auth-buttons";
+
+async function Account() {
+  const session = await auth.api.getSession({ headers: await headers() });
+
+  if (!session) return <SignInButton />;
+
+  return (
+    <>
+      <p>Signed in as {session.user.email}</p>
+      <SignOutButton />
+    </>
+  );
+}
+
+export default function Home() {
+  return (
+    <main>
+      <h1>{process.env.APP_NAME}</h1>
+      <Suspense fallback={<p>Checking session…</p>}>
+        <Account />
+      </Suspense>
+    </main>
+  );
+}
+```
+
+`getSession` reads the app's own cookie and checks it against the app's own database. The auth server takes part in signing in and signing out, and in nothing between.
+
+## Run it
+
+App Two is a copy of the `app-one` folder with its own `.env.local`: a different name, port 3002 in the URL, its own secret, database file, and cookie prefix, and the second client ID and secret from the seed script. Run `migrate` in it too.
+
+Then start all three, each in its own folder. The first line is the auth server:
+
+<Terminal title="three terminals">
+  <Command>npx tsx --env-file=.env src/server.tsx</Command>
+  <Command>pnpm dev -p 3001</Command>
+  <Command>pnpm dev -p 3002</Command>
+</Terminal>
+
+Open `localhost:3001`, click the button, log in at `localhost:3000`, and you land back on App One with your email on the page. Open `localhost:3002`, click the button, and you're in without seeing a form.
+
+## Four things that will trip you up
+
+The code above already handles all four. Write it from the docs alone and this is roughly the order they show up in. Each one looks like it should work and doesn't.
+
+### 1. Creating a client needs a session
+
+`adminCreateOAuthClient` is marked server-only, so it looks like something a script can call directly. Without a session it returns `401 UNAUTHORIZED` with an empty body. The method wants a logged-in user's headers even when you call it on the server. That's why the seed script signs up a user first and passes the cookie along.
+
+The docs add a warning here. The method doesn't check for an admin role, so if you put it behind a route, the access check is yours to write.
+
+### 2. `localhost` isn't allowed as a redirect URI
+
+Register a client with an `http://localhost` redirect URI and the provider rejects it:
+
+<Terminal title="npx tsx src/seed.ts">
+  <Output>invalid_redirect_uri: web clients require https redirect URIs on non-loopback hosts: http://localhost:3001/api/auth/callback/acme</Output>
+</Terminal>
+
+Web clients must use `https`, and `localhost` gets no exception. The way out is an option called `allowInsecureRedirectUri`, which takes a function and lets you approve specific URLs. The one in the auth server's `auth.ts` only returns `true` outside production.
+
+### 3. `basic` versus `post`
+
+Leave out the `authentication` line in the app config and the login gets all the way back to the app, then lands on an error page with `invalid_code`. The real reason is in the app's log:
+
+<Terminal title="app-one/">
+  <Output>client registered for client_secret_basic cannot use client_secret_post</Output>
+</Terminal>
+
+There are two common ways to send a client secret to the token endpoint. One puts it in an `Authorization: Basic` header and the other puts it in the POST body. The provider registers new clients as `client_secret_basic`. The `genericOAuth` plugin defaults to `post`. Two halves of the same library disagree out of the box, and one line fixes it: `authentication: "basic"`.
+
+### 4. Cookies don't care about ports
+
+This one only matters in local development. Cookies are scoped to a host and ignore the port. `localhost:3000`, `localhost:3001`, and `localhost:3002` share one cookie jar, and by default all three Better Auth instances write a cookie named `better-auth.session_token`. Left alone, they overwrite each other's sessions.
+
+Giving each app its own `cookiePrefix` keeps them apart. On real domains this never comes up.
+
+## Every app still has its own users
+
+It's easy to assume the apps end up with no users table at all. They don't. After one person logs in to both, each app's database has its own `user` row with its own ID, plus an `account` row linking it to the provider:
+
+```text
+providerId  accountId (= user ID on the auth server)  scope
+acme        cp9JuyTcW926qCRoTOlCIAPiLrd2QaGB          openid,profile,email
+```
+
+The `accountId` is the same in both apps because it's the user's ID on the auth server. Name and email get copied over on first login.
+
+This is a good split. Each app can hang its own data off its own user ID, and the auth server doesn't have to know what any app stores. The catch is that the copy can go stale. If someone changes their name on the auth server, an app keeps the old one unless you set `overrideUserInfo: true`, which refreshes it on every sign-in.
+
+## Signing out is the hard part
+
+The tempting mental model is that SSO means one shared session, so one logout ends it everywhere.
+
+It doesn't work that way. Go back to the last step of the walkthrough: each app set its own session at the end of the flow. Add the auth server's and there are three, and a logout button only knows about its own.
+
+Try it. Sign in to both apps and watch the password counter, then sign out of one app both ways:
+
+<SsoSessionSimulator />
+
+The `SignOutButton` from Part 2 calls `authClient.signOut()`. That call clears the app's session, and if the response names an end-session URL on the auth server, the client sends the browser there on its own. Which of three outcomes you get depends on how the app was registered:
+
+<Takeaways>
+  <Takeaway title="The app's session only">
+    If the app stops after clearing its own session, nothing else changes. The auth server is still logged in, so clicking "Sign in" again lets the user straight back in. To them it looks like the logout button is broken. That's what a bare POST to `/api/auth/sign-out` does when nobody follows the URL in the response.
+  </Takeaway>
+  <Takeaway title="End-session without permission">
+    If the client wasn't created with `enable_end_session`, the browser follows the end-session URL and lands on a 401 page at the auth server: "The client is not allowed to initiate logout".
+  </Takeaway>
+  <Takeaway title="End-session with enable_end_session">
+    With the flag on and `post_logout_redirect_uris` registered, the same click ends the auth server's session and sends the browser back to the app, logged out. The other app stays signed in, because it has its own session and nobody told it anything.
+  </Takeaway>
+</Takeaways>
+
+Even the last case leaves the other app logged in. This is also why the seed script set `enable_end_session` and `post_logout_redirect_uris` on both clients. Without them, every sign-out ends on that 401 page.
+
+Closing the remaining gap needs back-channel logout, where the auth server calls each app's server directly to say "this session is over". Better Auth 1.7 added it, and the discovery document reports `backchannel_logout_supported: true`. The app's logout URL has to be public HTTPS, though, so it can't be tried on a localhost setup like this one.
+
+Until you set that up, short session lifetimes on the apps are the cheap fix. An app with a 15 minute session notices a dead auth server session within 15 minutes.
+
+## Before this goes near production
+
+The demo skips a few things the Better Auth docs are loud about:
+
+- Define `clientPrivileges` if your auth server has open sign-up. By default any signed-in user can register an OAuth client.
+- Keep `skip_consent` on apps you own. A client with that flag gets a code for any logged-in user without asking them.
+- Set `baseURL` to the public URL. The issuer and every URL in the discovery document are built from it, and behind a proxy that terminates TLS the value Better Auth works out on its own can be wrong.
+- Leave PKCE alone. The provider requires it on every authorization code flow and `genericOAuth` sends it by default.
+- Turn the bare login form into a real one, with password reset and whatever second factor you want. Every app inherits it.
+
+Then there's the question of whether to own this at all. When an identity provider is down, nobody can log in to anything, and that's why [Keycloak](https://www.keycloak.org/), [Auth0](https://auth0.com/) and [WorkOS](https://workos.com/) are businesses. For side projects where you're the only one who gets paged, it's a reasonable thing to run yourself.
+
+If your apps share one domain, use the shared cookie and stop there. If they don't, the whole setup is about 200 lines, and the second app is a copy of the first. Start with the auth server, get the discovery URL returning JSON, and register one client.
+
+---
+
+*The code in this post was run with better-auth 1.7.29, @better-auth/oauth-provider 1.7.29, Hono 4.13.23, Next.js 16.5.0, React 19.3.1, and Node 24.11.0 on macOS, on localhost over plain HTTP. Back-channel logout, `oauthProviderClient()`, and a real deployment were not tested.*
+
+## Sources
+
+- [Better Auth: OAuth 2.1 Provider plugin](https://better-auth.com/docs/plugins/oauth-provider) and its [reference](https://better-auth.com/docs/plugins/oauth-provider/reference)
+- [Better Auth: Generic OAuth plugin](https://better-auth.com/docs/plugins/generic-oauth)
+- [Better Auth: Cookies](https://better-auth.com/docs/concepts/cookies), for cross-subdomain sessions
+- [Better Auth: SSO plugin](https://better-auth.com/docs/plugins/sso), for the enterprise IdP case
+- [Better Auth 1.7 release notes](https://better-auth.com/blog/1-7), where `oidcProvider` was removed
+- [Better Auth: Hono integration](https://better-auth.com/docs/integrations/hono), [Next.js integration](https://better-auth.com/docs/integrations/next), and [installation](https://better-auth.com/docs/installation)
