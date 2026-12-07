@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { TableOfContents } from "@/components/blog/table-of-contents";
+import { hasTableOfContents, type TocHeading } from "@/lib/toc";
 import { Suspense } from "react";
 import { cacheLife } from "next/cache";
 import { allBlogs } from "contentlayer/generated";
@@ -6,7 +8,7 @@ import Balancer from "react-wrap-balancer";
 import { Mdx } from "@/components/mdx";
 import { siteMetadata } from "@/data/siteMetadata";
 import NotFound from "@/app/not-found";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -82,6 +84,9 @@ async function BlogPostBody({ slug }: { slug: string }) {
     return <NotFound />;
   }
 
+  const headings = (blog.headings ?? []) as TocHeading[];
+  const showToc = hasTableOfContents(headings);
+
   return (
     <article className="space-y-8">
       <Button variant="ghost" size="sm" asChild className="-ml-2">
@@ -134,7 +139,35 @@ async function BlogPostBody({ slug }: { slug: string }) {
 
       <Separator />
 
-      <Mdx code={blog.body.code} />
+      {showToc ? (
+        <div className="xl:hidden">
+          <TableOfContents
+            headings={headings}
+            minutes={blog.readingTime.minutes}
+            variant="mobile"
+          />
+        </div>
+      ) : null}
+
+      <div
+        className={cn(
+          showToc && "xl:grid xl:grid-cols-[minmax(0,1fr)_16rem] xl:gap-10",
+        )}
+      >
+        {/* data-toc-content: the table of contents measures reading progress against this. */}
+        <div className="min-w-0" data-toc-content="">
+          <Mdx code={blog.body.code} />
+        </div>
+        {showToc ? (
+          <aside className="hidden xl:block">
+            <TableOfContents
+              headings={headings}
+              minutes={blog.readingTime.minutes}
+              variant="rail"
+            />
+          </aside>
+        ) : null}
+      </div>
     </article>
   );
 }
