@@ -18,11 +18,8 @@ export function AnimatedProjectsList({
         {(projects as WebApp[]).map((project, idx) => (
           <div
             key={idx}
-            className="group grid grid-cols-[2rem_1fr] gap-5 py-5 border-b border-border/40 last:border-b-0"
+            className="group py-5 border-b border-border/40 last:border-b-0"
           >
-            <span className="font-mono text-xs font-medium text-primary tabular-nums pt-1 select-none">
-              {String(idx + 1).padStart(2, "0")}
-            </span>
 
             <div className="space-y-2.5">
               <div>
@@ -83,11 +80,8 @@ export function AnimatedProjectsList({
       {(projects as Tool[]).map((project, idx) => (
         <div
           key={idx}
-          className="group grid grid-cols-[2rem_1fr] gap-5 py-4 border-b border-border/40 last:border-b-0"
+          className="group py-4 border-b border-border/40 last:border-b-0"
         >
-          <span className="font-mono text-xs font-medium text-primary tabular-nums pt-0.5 select-none">
-            {String(idx + 1).padStart(2, "0")}
-          </span>
 
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
             <div className="space-y-0.5 min-w-0">

@@ -12,7 +12,7 @@ import { cn, formatDate } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { ArrowLeft, Calendar, Clock, RefreshCw } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { BlogPostAiMenu } from "@/components/blog/blog-post-ai-menu";
 import { getBlogMarkdownUrl, getBlogPostUrl } from "@/lib/blog-markdown";
 import BlogPostLoading from "./loading";
@@ -106,43 +106,32 @@ async function BlogPostBody({ slug }: { slug: string }) {
           {blog.summary}
         </p>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground/70">
+          <p className="text-sm text-muted-foreground">
+            <time dateTime={blog.publishedAt}>
+              {formatDate(blog.publishedAt)}
+            </time>
             {category ? (
               <>
+                {" in "}
                 <Link
                   href={getCategoryHref(category)}
-                  className="font-mono text-[11px] uppercase tracking-[0.06em] text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-sm"
+                  className="text-foreground/80 underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-sm"
                 >
                   {category.label}
                 </Link>
-                <span aria-hidden className="hidden sm:inline">
-                  ·
-                </span>
               </>
             ) : null}
-            <div className="flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5" />
-              <time dateTime={blog.publishedAt}>
-                Published {formatDate(blog.publishedAt)}
-              </time>
-            </div>
+            {", "}
+            {blog.readingTime.text}
             {blog.updatedAt ? (
               <>
-                <span>·</span>
-                <div className="flex items-center gap-1.5 text-foreground/80">
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  <time dateTime={blog.updatedAt}>
-                    Last updated {formatDate(blog.updatedAt)}
-                  </time>
-                </div>
+                {". Updated "}
+                <time dateTime={blog.updatedAt}>
+                  {formatDate(blog.updatedAt)}
+                </time>
               </>
             ) : null}
-            <span>·</span>
-            <div className="flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5" />
-              <span>{blog.readingTime.text}</span>
-            </div>
-          </div>
+          </p>
 
           <BlogPostAiMenu
             title={blog.title}

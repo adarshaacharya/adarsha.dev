@@ -36,12 +36,9 @@ export default function Home() {
           <h1 className="font-serif text-5xl sm:text-6xl tracking-tight leading-[1.05]">
             Adarsha<br />Acharya
           </h1>
-          <div className="flex items-center gap-3">
-            <div className="h-px w-8 bg-primary flex-shrink-0" />
-            <p className="text-sm text-muted-foreground">
-              Fullstack Engineer · AI & Web · Nepal
-            </p>
-          </div>
+          <p className="text-sm text-muted-foreground">
+            Fullstack engineer in Nepal, building with AI and the web.
+          </p>
         </div>
 
         {/* Bio */}
@@ -65,8 +62,8 @@ export default function Home() {
               className="font-medium text-foreground underline underline-offset-4 hover:text-primary transition-colors"
             >
               book a call
-            </a>{" "}
-            — always happy to talk about interesting problems.
+            </a>
+            . I&apos;m always happy to talk about interesting problems.
           </p>
         </div>
 
@@ -101,9 +98,7 @@ export default function Home() {
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold tracking-widest uppercase text-muted-foreground">
-            Recent Writing
-          </h2>
+          <h2 className="font-serif text-2xl tracking-tight">Writing</h2>
           <Button variant="ghost" size="sm" asChild>
             <Link href="/blog" className="text-xs text-muted-foreground hover:text-foreground">
               All posts

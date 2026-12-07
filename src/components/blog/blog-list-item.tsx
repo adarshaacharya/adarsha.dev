@@ -25,24 +25,17 @@ export function BlogListItem({ blog }: { blog: BlogListItemData }) {
 
   return (
     <article className="group py-6">
-      <p className="flex items-center gap-2.5 font-mono text-[11px] uppercase leading-none tracking-[0.06em]">
-        {category ? (
-          <>
-            <span className="text-primary">{category.label}</span>
-            <span className="text-muted-foreground/50" aria-hidden>
-              /
-            </span>
-          </>
-        ) : null}
-        <time dateTime={blog.publishedAt} className="text-muted-foreground">
-          {formatShortDate(blog.publishedAt)}
-        </time>
-      </p>
-      <h2 className="mt-2.5 font-serif text-xl sm:text-[1.5625rem] leading-[1.2] group-hover:text-primary transition-colors duration-200">
+      <h2 className="font-serif text-xl sm:text-[1.5625rem] leading-[1.2] group-hover:text-primary transition-colors duration-200">
         {blog.title}
       </h2>
       <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
         {blog.summary}
+      </p>
+      <p className="mt-3 text-[13px] text-muted-foreground/80">
+        <time dateTime={blog.publishedAt}>
+          {formatShortDate(blog.publishedAt)}
+        </time>
+        {category ? <> in {category.label}</> : null}
       </p>
     </article>
   );

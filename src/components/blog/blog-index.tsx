@@ -53,11 +53,6 @@ export function BlogIndex({
 }: BlogIndexProps) {
   const blogs = getPublishedBlogs();
 
-  const counts = new Map<string, number>();
-  for (const blog of blogs) {
-    counts.set(blog.category, (counts.get(blog.category) ?? 0) + 1);
-  }
-
   const query = searchQuery.trim().toLowerCase();
   const filteredBlogs = blogs.filter((blog) => {
     if (category && blog.category !== category.id) return false;
@@ -76,11 +71,10 @@ export function BlogIndex({
   );
 
   const chips = [
-    { key: "all", label: "All", count: blogs.length, category: undefined },
+    { key: "all", label: "All", category: undefined },
     ...CATEGORY_LIST.map((item) => ({
       key: item.id,
       label: item.label,
-      count: counts.get(item.id) ?? 0,
       category: item,
     })),
   ];
@@ -112,22 +106,14 @@ export function BlogIndex({
                     aria-current={selected ? "page" : undefined}
                     scroll={false}
                     className={cn(
-                      "inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-[13.5px] transition-colors duration-200",
+                      "inline-flex min-h-9 items-center rounded-full border px-3.5 text-[13.5px] transition-colors duration-200",
                       "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
                       selected
                         ? "border-primary/50 bg-primary/10 font-medium text-foreground dark:bg-primary/15"
                         : "border-border text-foreground/70 hover:border-primary/40 hover:text-foreground",
                     )}
                   >
-                    <span>{chip.label}</span>
-                    <span
-                      className={cn(
-                        "font-mono text-[11px] tabular-nums",
-                        selected ? "text-primary" : "text-muted-foreground",
-                      )}
-                    >
-                      {chip.count}
-                    </span>
+                    {chip.label}
                   </Link>
                 </li>
               );
@@ -135,18 +121,9 @@ export function BlogIndex({
           </ul>
         </nav>
 
-        <div className="mt-[18px] flex min-h-9 items-center justify-between gap-4 text-[13px] text-muted-foreground">
-          <p aria-live="polite">{status}</p>
-          {category ? (
-            <Link
-              href={buildHref("query", { search: searchQuery })}
-              scroll={false}
-              className="inline-flex min-h-9 shrink-0 items-center text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-sm"
-            >
-              Clear filter
-            </Link>
-          ) : null}
-        </div>
+        <p aria-live="polite" className="sr-only">
+          {status}
+        </p>
       </div>
 
       <AnimatedBlogList
