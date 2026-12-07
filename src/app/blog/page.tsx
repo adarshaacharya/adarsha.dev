@@ -1,8 +1,6 @@
-import { AnimatedBlogList } from "@/components/blog/animated-blog-list";
-import { Pagination } from "@/components/blog/pagination";
-import { SearchInput } from "../../components/blog/search-input";
+import { BlogIndex } from "@/components/blog/blog-index";
+import { getCategoryBySlug } from "@/lib/categories";
 import { generatePageMetadata } from "../seo";
-import { getPublishedBlogs } from "@/lib/blog";
 
 export const metadata = generatePageMetadata({
   title: "Blog",
@@ -10,7 +8,9 @@ export const metadata = generatePageMetadata({
     "Explore my blog posts on Javascript, Typescript, React.js, Next.js, Prisma, Nest.js, AI , LLMs and more.",
 });
 
-const BLOG_POSTS_PER_PAGE = 6;
+function firstParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
 
 export default async function Blog({
   searchParams,
@@ -18,48 +18,27 @@ export default async function Blog({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const resolvedSearchParams = await searchParams;
-  const pageParam = resolvedSearchParams.page;
-  const searchQuery = resolvedSearchParams.search?.toString() || "";
-  const page = typeof pageParam === "string" ? parseInt(pageParam, 10) || 1 : 1;
-
-  const blogs = getPublishedBlogs();
-
-  const filteredBlogs = searchQuery
-    ? blogs.filter(
-        (blog) =>
-          blog.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          blog.summary.toLowerCase().includes(searchQuery.toLowerCase()),
-      )
-    : blogs;
-
-  const totalPages = Math.ceil(filteredBlogs.length / BLOG_POSTS_PER_PAGE);
-  const currentPage = page > totalPages ? 1 : page;
-
-  const currentPosts = filteredBlogs.slice(
-    (currentPage - 1) * BLOG_POSTS_PER_PAGE,
-    currentPage * BLOG_POSTS_PER_PAGE,
-  );
+  const page = parseInt(firstParam(resolvedSearchParams.page) ?? "", 10) || 1;
+  const searchQuery = firstParam(resolvedSearchParams.search)?.trim() ?? "";
+  const category = getCategoryBySlug(firstParam(resolvedSearchParams.category));
 
   return (
     <div className="space-y-10 md:space-y-12">
-      <section className="space-y-6">
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <h1 className="font-serif text-4xl md:text-5xl tracking-tight leading-tight">
-              Blog
-            </h1>
-            <p className="text-muted-foreground text-sm md:text-base leading-relaxed">
-              Technical writing on TypeScript, React, Next.js, and AI.
-            </p>
-          </div>
-          <SearchInput />
-        </div>
+      <section>
+        <h1 className="font-serif text-4xl md:text-5xl tracking-tight leading-tight">
+          Blog
+        </h1>
+        <p className="mt-2 mb-7 text-muted-foreground text-sm md:text-base leading-relaxed">
+          Technical writing on TypeScript, React, Next.js, and AI.
+        </p>
 
-        <AnimatedBlogList posts={currentPosts} />
+        <BlogIndex
+          mode="query"
+          category={category}
+          searchQuery={searchQuery}
+          page={page}
+        />
       </section>
-      {totalPages > 1 && (
-        <Pagination currentPage={currentPage} totalPages={totalPages} />
-      )}
     </div>
   );
 }

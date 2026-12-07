@@ -12,6 +12,7 @@ import rehypeSlug from "rehype-slug";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import readingTime from "reading-time";
 import GithubSlugger from "github-slugger";
+import { CATEGORY_IDS } from "./src/lib/categories";
 
 export type TocHeading = { depth: 2 | 3; text: string; id: string };
 
@@ -86,6 +87,11 @@ export const Blog = defineDocumentType(() => ({
     },
     summary: {
       type: "string",
+      required: true,
+    },
+    category: {
+      type: "enum",
+      options: [...CATEGORY_IDS],
       required: true,
     },
     image: {

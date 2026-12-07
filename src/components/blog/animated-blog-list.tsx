@@ -1,18 +1,14 @@
 "use client";
 
-import type { Blog } from "contentlayer/generated";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { BlogListItem } from "./blog-list-item";
+import { BlogListItem, type BlogListItemData } from "./blog-list-item";
 
 type AnimatedBlogListProps = {
-  posts: Array<
-    Pick<
-      Blog,
-      "readingTime" | "slug" | "title" | "summary" | "publishedAt" | "updatedAt"
-    >
-  >;
+  posts: BlogListItemData[];
+  /** Changing this replays the stagger, e.g. when the search or topic changes. */
+  listKey: string;
+  emptyMessage: string;
 };
 
 const containerVariants = {
@@ -33,18 +29,15 @@ const itemVariants = {
   },
 };
 
-export function AnimatedBlogList({ posts }: AnimatedBlogListProps) {
-  const searchParams = useSearchParams();
-  const searchQuery = searchParams.get("search");
-
+export function AnimatedBlogList({
+  posts,
+  listKey,
+  emptyMessage,
+}: AnimatedBlogListProps) {
   if (posts.length === 0) {
     return (
-      <div className="text-center py-16">
-        <p className="text-muted-foreground">
-          {searchQuery
-            ? `No articles found matching "${searchQuery}"`
-            : "No articles found"}
-        </p>
+      <div className="border-t border-border py-16 text-center">
+        <p className="text-muted-foreground">{emptyMessage}</p>
       </div>
     );
   }
@@ -54,7 +47,8 @@ export function AnimatedBlogList({ posts }: AnimatedBlogListProps) {
       variants={containerVariants}
       initial={false}
       animate="visible"
-      key={searchQuery || "all"}
+      key={listKey}
+      className="border-t border-border"
     >
       {posts.map((blog) => (
         <motion.div
@@ -64,6 +58,7 @@ export function AnimatedBlogList({ posts }: AnimatedBlogListProps) {
             duration: 0.4,
             ease: [0.4, 0, 0.2, 1],
           }}
+          className="border-b border-border/60"
         >
           <Link
             href={`/blog/${blog.slug}`}

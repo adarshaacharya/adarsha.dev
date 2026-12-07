@@ -16,6 +16,7 @@ import { ArrowLeft, Calendar, Clock, RefreshCw } from "lucide-react";
 import { BlogPostAiMenu } from "@/components/blog/blog-post-ai-menu";
 import { getBlogMarkdownUrl, getBlogPostUrl } from "@/lib/blog-markdown";
 import BlogPostLoading from "./loading";
+import { getCategory, getCategoryHref } from "@/lib/categories";
 
 export const generateStaticParams = async () =>
   allBlogs.map((blog) => ({ slug: blog._raw.flattenedPath }));
@@ -85,6 +86,7 @@ async function BlogPostBody({ slug }: { slug: string }) {
   }
 
   const headings = (blog.headings ?? []) as TocHeading[];
+  const category = getCategory(blog.category);
   const showToc = hasTableOfContents(headings);
 
   return (
@@ -104,7 +106,20 @@ async function BlogPostBody({ slug }: { slug: string }) {
           {blog.summary}
         </p>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-4 text-sm text-muted-foreground/70">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground/70">
+            {category ? (
+              <>
+                <Link
+                  href={getCategoryHref(category)}
+                  className="font-mono text-[11px] uppercase tracking-[0.06em] text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-sm"
+                >
+                  {category.label}
+                </Link>
+                <span aria-hidden className="hidden sm:inline">
+                  ·
+                </span>
+              </>
+            ) : null}
             <div className="flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5" />
               <time dateTime={blog.publishedAt}>

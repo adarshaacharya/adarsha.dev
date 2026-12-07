@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 interface PaginationProps {
   currentPage: number;
   totalPages: number;
-  basePath?: string;
+  /** Link for each page, index 0 = page 1. Built by the caller so filters survive paging. */
+  pageHrefs: string[];
 }
 
 export const BLOG_POSTS_PER_PAGE = 6;
@@ -16,7 +17,7 @@ export const BLOG_POSTS_PER_PAGE = 6;
 export function Pagination({
   currentPage,
   totalPages,
-  basePath = "/blog",
+  pageHrefs,
 }: PaginationProps) {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -28,7 +29,7 @@ export function Pagination({
     <nav className="flex items-center justify-center gap-6 mt-10 text-sm">
       {currentPage > 1 ? (
         <Link
-          href={`${basePath}?page=${currentPage - 1}`}
+          href={pageHrefs[currentPage - 2]}
           className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
@@ -45,7 +46,7 @@ export function Pagination({
         {pages.map((page) => (
           <Link
             key={page}
-            href={`${basePath}?page=${page}`}
+            href={pageHrefs[page - 1]}
             className={cn(
               "tabular-nums transition-colors",
               page === currentPage
@@ -60,7 +61,7 @@ export function Pagination({
 
       {currentPage < totalPages ? (
         <Link
-          href={`${basePath}?page=${currentPage + 1}`}
+          href={pageHrefs[currentPage]}
           className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors"
         >
           Next
