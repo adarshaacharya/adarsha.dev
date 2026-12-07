@@ -4,6 +4,7 @@ import Image from "next/image";
 import { getMDXComponent } from "next-contentlayer2/hooks";
 import { BlogComments } from "./blog/blog-comments";
 import { BlogPostAuthor } from "./blog/blog-post-author";
+import { PostNewsletterNote } from "./blog/post-newsletter-note";
 import { ApiResponse } from "./blog/api-response";
 import { BeforeAfter } from "./blog/before-after";
 import { BlogChart } from "./blog/chart";
@@ -108,6 +109,7 @@ export function Mdx({ code }: { code: string }) {
           <Content components={components} />
         </React.Suspense>
       </article>
+      <PostNewsletterNote />
       <BlogPostAuthor />
       <BlogComments />
     </React.Fragment>
