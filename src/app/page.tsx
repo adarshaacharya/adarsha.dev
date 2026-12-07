@@ -112,7 +112,7 @@ export default function Home() {
             <Link
               key={blog.slug}
               href={`/blog/${blog.slug}`}
-              className="block border-l-2 border-transparent hover:border-primary pl-4 -ml-4 transition-all duration-200"
+              className="block rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
             >
               <BlogListItem blog={blog} />
             </Link>

@@ -36,7 +36,7 @@ export function AnimatedBlogList({
 }: AnimatedBlogListProps) {
   if (posts.length === 0) {
     return (
-      <div className="border-t border-border py-16 text-center">
+      <div className="mt-6 py-16 text-center">
         <p className="text-muted-foreground">{emptyMessage}</p>
       </div>
     );
@@ -48,7 +48,7 @@ export function AnimatedBlogList({
       initial={false}
       animate="visible"
       key={listKey}
-      className="border-t border-border"
+      className="mt-4"
     >
       {posts.map((blog) => (
         <motion.div
@@ -58,11 +58,11 @@ export function AnimatedBlogList({
             duration: 0.4,
             ease: [0.4, 0, 0.2, 1],
           }}
-          className="border-b border-border/60"
+          className="border-b border-border/60 last:border-b-0"
         >
           <Link
             href={`/blog/${blog.slug}`}
-            className="block border-l-2 border-transparent hover:border-primary pl-4 -ml-4 transition-all duration-200"
+            className="block rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
           >
             <BlogListItem blog={blog} />
           </Link>

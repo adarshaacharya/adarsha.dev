@@ -1,4 +1,3 @@
-import { getCategory } from "@/lib/categories";
 import type { Blog } from "contentlayer/generated";
 
 export type BlogListItemData = Pick<
@@ -21,8 +20,6 @@ function formatShortDate(date: string) {
 }
 
 export function BlogListItem({ blog }: { blog: BlogListItemData }) {
-  const category = getCategory(blog.category);
-
   return (
     <article className="group py-6">
       <h2 className="font-serif text-xl sm:text-[1.5625rem] leading-[1.2] group-hover:text-primary transition-colors duration-200">
@@ -35,7 +32,6 @@ export function BlogListItem({ blog }: { blog: BlogListItemData }) {
         <time dateTime={blog.publishedAt}>
           {formatShortDate(blog.publishedAt)}
         </time>
-        {category ? <> in {category.label}</> : null}
       </p>
     </article>
   );

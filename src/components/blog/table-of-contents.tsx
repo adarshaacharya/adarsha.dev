@@ -113,7 +113,7 @@ function useReadingState(headings: TocHeading[], chapters: TocChapter[]) {
   return state;
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
+const pad = (n: number) => String(n);
 
 function minutesLeft(minutes: number, progress: number) {
   if (progress >= 0.995) return "Done";
@@ -159,7 +159,7 @@ function RailToc({
     <nav aria-label="Table of contents" className="sticky top-8 flex max-h-[calc(100vh-4rem)] flex-col">
       <div className="flex items-baseline justify-between gap-3 border-b border-border pb-3">
         <p className="font-serif text-2xl leading-none italic text-foreground">Contents</p>
-        <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {minutesLeft(minutes, state.progress)}
         </span>
       </div>
@@ -185,7 +185,7 @@ function RailToc({
               >
                 <span
                   className={cn(
-                    "w-[18px] shrink-0 font-mono text-[11px] tabular-nums",
+                    "w-5 shrink-0 text-xs tabular-nums",
                     isCurrent ? "text-primary" : "text-muted-foreground",
                   )}
                 >
@@ -371,7 +371,7 @@ function MobileToc({
             className="flex h-12 w-full items-center gap-3 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ProgressRing value={state.progress} />
-            <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
               <span className="sr-only">Table of contents, section </span>
               {state.active + 1} of {headings.length}
             </span>
@@ -438,7 +438,7 @@ function MobileToc({
                 >
                   <span
                     className={cn(
-                      "w-[18px] shrink-0 font-mono text-[11px] tabular-nums",
+                      "w-5 shrink-0 text-xs tabular-nums",
                       isCurrent ? "text-primary" : "text-muted-foreground",
                     )}
                   >

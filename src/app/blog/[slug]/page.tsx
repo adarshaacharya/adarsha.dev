@@ -10,9 +10,7 @@ import { siteMetadata } from "@/data/siteMetadata";
 import NotFound from "@/app/not-found";
 import { cn, formatDate } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
-import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { BlogPostAiMenu } from "@/components/blog/blog-post-ai-menu";
 import { getBlogMarkdownUrl, getBlogPostUrl } from "@/lib/blog-markdown";
 import BlogPostLoading from "./loading";
@@ -91,14 +89,28 @@ async function BlogPostBody({ slug }: { slug: string }) {
 
   return (
     <article className="space-y-8">
-      <Button variant="ghost" size="sm" asChild className="-ml-2">
-        <Link href="/blog">
-          <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
-          Back
-        </Link>
-      </Button>
-
       <header className="space-y-5">
+        <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
+          <Link
+            href="/blog"
+            className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            Blog
+          </Link>
+          {category ? (
+            <>
+              <span aria-hidden className="mx-2 text-muted-foreground/50">
+                /
+              </span>
+              <Link
+                href={getCategoryHref(category)}
+                className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                {category.label}
+              </Link>
+            </>
+          ) : null}
+        </nav>
         <h1 className="font-serif text-4xl sm:text-5xl tracking-tight leading-[1.1]">
           <Balancer>{blog.title}</Balancer>
         </h1>
@@ -110,22 +122,16 @@ async function BlogPostBody({ slug }: { slug: string }) {
             <time dateTime={blog.publishedAt}>
               {formatDate(blog.publishedAt)}
             </time>
-            {category ? (
-              <>
-                {" in "}
-                <Link
-                  href={getCategoryHref(category)}
-                  className="text-foreground/80 underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-sm"
-                >
-                  {category.label}
-                </Link>
-              </>
-            ) : null}
-            {", "}
+            <span aria-hidden className="mx-2 text-muted-foreground/50">
+              ·
+            </span>
             {blog.readingTime.text}
             {blog.updatedAt ? (
               <>
-                {". Updated "}
+                <span aria-hidden className="mx-2 text-muted-foreground/50">
+                  ·
+                </span>
+                {"Updated "}
                 <time dateTime={blog.updatedAt}>
                   {formatDate(blog.updatedAt)}
                 </time>
