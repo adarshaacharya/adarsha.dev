@@ -19,6 +19,11 @@ const nextConfig = {
         destination: "https://cal.com/adarshaacharya/book-a-call",
         permanent: false,
       },
+      {
+        source: "/blog/category/react-nextjs",
+        destination: "/blog/category/frontend",
+        permanent: true,
+      },
     ];
   },
 

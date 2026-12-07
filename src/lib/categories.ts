@@ -6,7 +6,7 @@
  */
 export const CATEGORY_IDS = [
   "ai",
-  "react",
+  "frontend",
   "auth",
   "backend",
   "tooling",
@@ -29,12 +29,12 @@ export const CATEGORIES: Record<CategoryId, Category> = {
     description:
       "Coding agents, MCP, retrieval and the plumbing around language models.",
   },
-  react: {
-    id: "react",
-    label: "React & Next.js",
-    slug: "react-nextjs",
+  frontend: {
+    id: "frontend",
+    label: "Frontend",
+    slug: "frontend",
     description:
-      "React internals, Next.js and TanStack, forms, state and the libraries around them.",
+      "JavaScript, React internals, Next.js and TanStack, forms, state and the libraries around them.",
   },
   auth: {
     id: "auth",
@@ -54,7 +54,7 @@ export const CATEGORIES: Record<CategoryId, Category> = {
     id: "tooling",
     label: "Tooling",
     slug: "tooling",
-    description: "Language features and the tools that keep a codebase tidy.",
+    description: "The tools that keep a codebase tidy.",
   },
 };
 
