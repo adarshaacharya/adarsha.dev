@@ -15,11 +15,21 @@ export function Footer() {
     return null;
   }
 
+  // Post pages end with their own signup note, so skip the generic one there.
+  const isBlogPost =
+    /^\/blog\/[^/]+\/?$/.test(pathname) && !pathname.startsWith("/blog/category");
+
   return (
     <footer className="mt-16 space-y-8 pb-8">
-      <Separator />
-
-      <NewsletterForm />
+      {isBlogPost ? null : (
+        <>
+          <Separator />
+          <NewsletterForm
+            title="Get the next post by email"
+            description="Long, practical write-ups on AI agents and building for the web. One email per post."
+          />
+        </>
+      )}
 
       <div className="flex flex-col gap-4 border-t border-border pt-6">
         <div className="flex flex-wrap items-center gap-4">

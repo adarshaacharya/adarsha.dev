@@ -16,17 +16,20 @@ type NewsletterFormProps = {
   variant?: "default" | "landing";
 };
 
+const initialNewsletterState: NewsletterFormState = { status: "idle" };
+
+/** Shared wiring for every newsletter signup form on the site. */
+export function useNewsletterSubscribe() {
+  return useActionState(subscribeToNewsletter, initialNewsletterState);
+}
+
 export function NewsletterForm({
   className,
   title = "Stay up to date",
   description = "Get new articles in your inbox when I publish.",
   variant = "default",
 }: NewsletterFormProps) {
-  const initialState: NewsletterFormState = { status: "idle" };
-  const [state, formAction, isPending] = useActionState(
-    subscribeToNewsletter,
-    initialState,
-  );
+  const [state, formAction, isPending] = useNewsletterSubscribe();
 
   const isLanding = variant === "landing";
 
