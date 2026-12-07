@@ -41,6 +41,9 @@
     --sidebar-accent-foreground: oklch(0.233 0.027 266.416);
     --sidebar-border: oklch(0.913 0.009 81.51);
     --sidebar-ring: oklch(0.502 0.077 263.886);
+    /* Post like heart: muted base layer behind the primary fill */
+    --like-heart-base-from: #d9dde6;
+    --like-heart-base-to: #b9c0cd;
   }
 
   .dark {
@@ -77,6 +80,9 @@
     --sidebar-accent-foreground: oklch(0.945 0.005 247.873);
     --sidebar-border: oklch(0.31 0.021 264.201);
     --sidebar-ring: oklch(0.713 0.057 262.124);
+    /* Post like heart: muted base layer behind the primary fill */
+    --like-heart-base-from: #3a4152;
+    --like-heart-base-to: #252a36;
   }
   * {
     @apply border-border;
@@ -380,5 +386,16 @@ code[data-theme*=' '] span {
 @media (min-width: 80rem) {
   .prose :is(h2, h3) {
     scroll-margin-top: 2rem;
+  }
+}
+
+@keyframes like-heart-float {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-14px);
   }
 }

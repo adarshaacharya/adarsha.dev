@@ -98,7 +98,14 @@ const components = {
   figure: CodeBlock,
 };
 
-export function Mdx({ code }: { code: string }) {
+export function Mdx({
+  code,
+  beforeNote,
+}: {
+  code: string;
+  /** Rendered after the post body, just above the newsletter note. */
+  beforeNote?: React.ReactNode;
+}) {
   const Content = getMDXComponent(code);
 
   return (
@@ -109,6 +116,7 @@ export function Mdx({ code }: { code: string }) {
           <Content components={components} />
         </React.Suspense>
       </article>
+      {beforeNote}
       <PostNewsletterNote />
       <BlogPostAuthor />
       <BlogComments />

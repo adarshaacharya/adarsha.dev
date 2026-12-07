@@ -132,10 +132,12 @@ function RailToc({
   headings,
   chapters,
   minutes,
+  footer,
 }: {
   headings: TocHeading[];
   chapters: TocChapter[];
   minutes: number;
+  footer?: React.ReactNode;
 }) {
   const state = useReadingState(headings, chapters);
   const listRef = React.useRef<HTMLOListElement>(null);
@@ -156,85 +158,88 @@ function RailToc({
   }, [state.chapter]);
 
   return (
-    <nav aria-label="Table of contents" className="sticky top-8 flex max-h-[calc(100vh-4rem)] flex-col">
-      <div className="flex items-baseline justify-between gap-3 border-b border-border pb-3">
-        <p className="font-serif text-2xl leading-none italic text-foreground">Contents</p>
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {minutesLeft(minutes, state.progress)}
-        </span>
-      </div>
+    <div className="sticky top-8 flex max-h-[calc(100vh-4rem)] flex-col">
+      <nav aria-label="Table of contents" className="flex min-h-0 flex-col">
+        <div className="flex items-baseline justify-between gap-3 border-b border-border pb-3">
+          <p className="font-serif text-2xl leading-none italic text-foreground">Contents</p>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {minutesLeft(minutes, state.progress)}
+          </span>
+        </div>
 
-      <ol ref={listRef} className="-mr-2 mt-3 overflow-y-auto overscroll-contain pr-2 pb-1">
-        {chapters.map((chapter, i) => {
-          const isCurrent = i === state.chapter;
-          const isRead = i < state.chapter;
-          return (
-            <li key={chapter.heading.id} data-current-chapter={isCurrent || undefined}>
-              <a
-                href={`#${chapter.heading.id}`}
-                title={chapter.heading.text}
-                aria-current={state.active === chapter.index ? "location" : undefined}
-                className={cn(
-                  "group flex items-baseline gap-3.5 rounded-sm py-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-                  isCurrent
-                    ? "text-foreground"
-                    : isRead
-                      ? "text-foreground/65 hover:text-foreground"
-                      : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <span
+        <ol ref={listRef} className="-mr-2 mt-3 overflow-y-auto overscroll-contain pr-2 pb-1">
+          {chapters.map((chapter, i) => {
+            const isCurrent = i === state.chapter;
+            const isRead = i < state.chapter;
+            return (
+              <li key={chapter.heading.id} data-current-chapter={isCurrent || undefined}>
+                <a
+                  href={`#${chapter.heading.id}`}
+                  title={chapter.heading.text}
+                  aria-current={state.active === chapter.index ? "location" : undefined}
                   className={cn(
-                    "w-5 shrink-0 text-xs tabular-nums",
-                    isCurrent ? "text-primary" : "text-muted-foreground",
+                    "group flex items-baseline gap-3.5 rounded-sm py-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+                    isCurrent
+                      ? "text-foreground"
+                      : isRead
+                        ? "text-foreground/65 hover:text-foreground"
+                        : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {pad(i + 1)}
-                </span>
-                <span className={cn("truncate text-[13.5px] leading-snug", isCurrent && "font-medium")}>
-                  {chapter.heading.text}
-                </span>
-              </a>
+                  <span
+                    className={cn(
+                      "w-5 shrink-0 text-xs tabular-nums",
+                      isCurrent ? "text-primary" : "text-muted-foreground",
+                    )}
+                  >
+                    {pad(i + 1)}
+                  </span>
+                  <span className={cn("truncate text-[13.5px] leading-snug", isCurrent && "font-medium")}>
+                    {chapter.heading.text}
+                  </span>
+                </a>
 
-              {isCurrent && chapter.children.length > 0 ? (
-                <div className="mb-2 ml-8 pt-1 animate-in fade-in duration-300 motion-reduce:animate-none">
-                  <div className="h-0.5 overflow-hidden rounded-full bg-border" aria-hidden="true">
-                    <div
-                      className="h-full origin-left bg-primary transition-transform duration-150 motion-reduce:transition-none"
-                      style={{ transform: `scaleX(${state.chapterProgress})` }}
-                    />
+                {isCurrent && chapter.children.length > 0 ? (
+                  <div className="mb-2 ml-8 pt-1 animate-in fade-in duration-300 motion-reduce:animate-none">
+                    <div className="h-0.5 overflow-hidden rounded-full bg-border" aria-hidden="true">
+                      <div
+                        className="h-full origin-left bg-primary transition-transform duration-150 motion-reduce:transition-none"
+                        style={{ transform: `scaleX(${state.chapterProgress})` }}
+                      />
+                    </div>
+                    <ol className="mt-1.5">
+                      {chapter.children.map(({ heading, index }) => {
+                        const childCurrent = index === state.active;
+                        return (
+                          <li key={heading.id}>
+                            <a
+                              href={`#${heading.id}`}
+                              title={heading.text}
+                              aria-current={childCurrent ? "location" : undefined}
+                              className={cn(
+                                "block truncate rounded-sm py-1 text-[12.5px] leading-snug outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+                                childCurrent
+                                  ? "font-medium text-foreground"
+                                  : index < state.active
+                                    ? "text-foreground/65 hover:text-foreground"
+                                    : "text-muted-foreground hover:text-foreground",
+                              )}
+                            >
+                              {heading.text}
+                            </a>
+                          </li>
+                        );
+                      })}
+                    </ol>
                   </div>
-                  <ol className="mt-1.5">
-                    {chapter.children.map(({ heading, index }) => {
-                      const childCurrent = index === state.active;
-                      return (
-                        <li key={heading.id}>
-                          <a
-                            href={`#${heading.id}`}
-                            title={heading.text}
-                            aria-current={childCurrent ? "location" : undefined}
-                            className={cn(
-                              "block truncate rounded-sm py-1 text-[12.5px] leading-snug outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-                              childCurrent
-                                ? "font-medium text-foreground"
-                                : index < state.active
-                                  ? "text-foreground/65 hover:text-foreground"
-                                  : "text-muted-foreground hover:text-foreground",
-                            )}
-                          >
-                            {heading.text}
-                          </a>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                </div>
-              ) : null}
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+      {footer ? <div className="mt-7 shrink-0">{footer}</div> : null}
+    </div>
   );
 }
 
@@ -474,16 +479,24 @@ export function TableOfContents({
   headings,
   minutes,
   variant,
+  railFooter,
 }: {
   headings: TocHeading[];
   /** Estimated reading time of the whole post. */
   minutes: number;
   variant: "rail" | "mobile";
+  /** Rendered under the rail's list, inside the same sticky container. */
+  railFooter?: React.ReactNode;
 }) {
   const chapters = React.useMemo(() => buildChapters(headings), [headings]);
 
   return variant === "rail" ? (
-    <RailToc headings={headings} chapters={chapters} minutes={minutes} />
+    <RailToc
+      headings={headings}
+      chapters={chapters}
+      minutes={minutes}
+      footer={railFooter}
+    />
   ) : (
     <MobileToc headings={headings} chapters={chapters} />
   );

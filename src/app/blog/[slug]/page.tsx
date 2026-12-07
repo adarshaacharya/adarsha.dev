@@ -15,6 +15,7 @@ import { BlogPostAiMenu } from "@/components/blog/blog-post-ai-menu";
 import { getBlogMarkdownUrl, getBlogPostUrl } from "@/lib/blog-markdown";
 import BlogPostLoading from "./loading";
 import { getCategory, getCategoryHref } from "@/lib/categories";
+import { LikeHeart } from "@/components/blog/like-heart";
 
 export const generateStaticParams = async () =>
   allBlogs.map((blog) => ({ slug: blog._raw.flattenedPath }));
@@ -166,7 +167,18 @@ async function BlogPostBody({ slug }: { slug: string }) {
       >
         {/* data-toc-content: the table of contents measures reading progress against this. */}
         <div className="min-w-0" data-toc-content="">
-          <Mdx code={blog.body.code} />
+          <Mdx
+            code={blog.body.code}
+            beforeNote={
+              <LikeHeart
+                slug={slug}
+                className={cn(
+                  "not-prose mt-16 justify-center",
+                  showToc && "xl:hidden",
+                )}
+              />
+            }
+          />
         </div>
         {showToc ? (
           <aside className="hidden xl:block">
@@ -174,6 +186,7 @@ async function BlogPostBody({ slug }: { slug: string }) {
               headings={headings}
               minutes={blog.readingTime.minutes}
               variant="rail"
+              railFooter={<LikeHeart slug={slug} />}
             />
           </aside>
         ) : null}
@@ -182,11 +195,7 @@ async function BlogPostBody({ slug }: { slug: string }) {
   );
 }
 
-async function BlogPost({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+async function BlogPost({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
 
   return <BlogPostBody slug={slug} />;

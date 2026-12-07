@@ -77,3 +77,76 @@ export async function unsubscribeNewsletterSubscriber(token: string) {
 
   return result.rowsAffected > 0;
 }
+
+/* -------------------------------------------------------------------------- */
+/*                                 Post likes                                 */
+/* -------------------------------------------------------------------------- */
+
+export const MAX_LIKES_PER_READER = 10;
+
+export type PostLikes = { total: number; mine: number };
+
+export function isTursoConfigured() {
+  return Boolean(
+    process.env.TURSO_DATABASE_URL && process.env.TURSO_AUTH_TOKEN,
+  );
+}
+
+async function ensurePostLikesTable() {
+  const db = getTursoClient();
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS post_likes (
+      slug TEXT NOT NULL,
+      reader TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (slug, reader)
+    )
+  `);
+
+  return db;
+}
+
+async function readPostLikes(
+  db: Awaited<ReturnType<typeof ensurePostLikesTable>>,
+  slug: string,
+  reader: string,
+): Promise<PostLikes> {
+  const result = await db.execute({
+    sql: `
+      SELECT
+        COALESCE(SUM(count), 0) AS total,
+        COALESCE(SUM(CASE WHEN reader = :reader THEN count ELSE 0 END), 0) AS mine
+      FROM post_likes
+      WHERE slug = :slug
+    `,
+    args: { slug, reader },
+  });
+  const row = result.rows[0];
+
+  return {
+    total: Number(row?.total ?? 0),
+    mine: Number(row?.mine ?? 0),
+  };
+}
+
+export async function getPostLikes(slug: string, reader: string) {
+  const db = await ensurePostLikesTable();
+  return readPostLikes(db, slug, reader);
+}
+
+export async function addPostLikes(slug: string, reader: string, n: number) {
+  const db = await ensurePostLikesTable();
+
+  await db.execute({
+    sql: `
+      INSERT INTO post_likes (slug, reader, count)
+      VALUES (:slug, :reader, MIN(:n, :max))
+      ON CONFLICT(slug, reader) DO UPDATE SET
+        count = MIN(post_likes.count + excluded.count, :max)
+    `,
+    args: { slug, reader, n, max: MAX_LIKES_PER_READER },
+  });
+
+  return readPostLikes(db, slug, reader);
+}
