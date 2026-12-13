@@ -11,6 +11,16 @@ export type WebApp = {
 
 export const WEB_APPS: WebApp[] = [
   {
+    title: "Harbor",
+    year: 2026,
+    summary: "Open source AI agents that sell, support and run your online shop.",
+    repo: "https://github.com/adarshaacharya/harbor",
+    demo: "https://getharbor.fyi",
+    description:
+      "Your shop, on autopilot. Free and open source AI agents that answer customers on WhatsApp, Instagram, Messenger, email and website chat, take orders, send payment links, and book couriers and refunds once the owner approves. Self-hostable with a one-line install.",
+    tags: ["TypeScript", "Python", "PostgreSQL", "Docker", "Turborepo"],
+  },
+  {
     title: "Sajilo",
     year: 2026,
     summary: "Nepali calendar, news, NEPSE and forex in your menu bar.",
