@@ -13,11 +13,11 @@ export const WEB_APPS: WebApp[] = [
   {
     title: "Harbor",
     year: 2026,
-    summary: "Open source AI agents that sell, support and run your online shop.",
+    summary: "AI agents that sell, support customers and run your online shop autonomously.",
     repo: "https://github.com/adarshaacharya/harbor",
     demo: "https://getharbor.fyi",
     description:
-      "Your shop, on autopilot. Free and open source AI agents that answer customers on WhatsApp, Instagram, Messenger, email and website chat, take orders, send payment links, and book couriers and refunds once the owner approves. Self-hostable with a one-line install.",
+      "Your shop, on autopilot. AI agents that autonomously answer customers on WhatsApp, Instagram, Messenger, email and website chat, take orders, send payment links, and book couriers and refunds once the owner approves.",
     tags: ["TypeScript", "Python", "PostgreSQL", "Docker", "Turborepo"],
   },
   {
