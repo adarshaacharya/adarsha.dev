@@ -62,6 +62,16 @@ module.exports = {
   					opacity: '1'
   				}
   			},
+  			'fade-up': {
+  				'0%': {
+  					opacity: '0',
+  					transform: 'translateY(6px)'
+  				},
+  				'100%': {
+  					opacity: '1',
+  					transform: 'translateY(0)'
+  				}
+  			},
   			'fade-out': {
   				'0%': {
   					opacity: '1'
@@ -75,7 +85,8 @@ module.exports = {
   			'scale-in': 'scale-in 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
   			'scale-out': 'scale-out 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
   			'fade-in': 'fade-in 0.3s ease-out',
-  			'fade-out': 'fade-out 0.2s ease-out'
+  			'fade-out': 'fade-out 0.2s ease-out',
+  			'fade-up': 'fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both'
   		},
   		colors: {
   			accent: {

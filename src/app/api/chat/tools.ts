@@ -430,7 +430,7 @@ async function buildPortfolioCorpus() {
       url: item.demo ?? item.repo,
       content: [
         item.description,
-        `Tech: ${item.techs.join(", ")}`,
+        `Type: ${item.kind}`,
         item.demo ? `Demo: ${item.demo}` : "",
         item.repo ? `Repo: ${item.repo}` : "",
       ]
