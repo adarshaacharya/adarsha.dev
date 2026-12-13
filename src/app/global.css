@@ -44,6 +44,7 @@
     /* Post like heart: muted base layer behind the primary fill */
     --like-heart-base-from: #d9dde6;
     --like-heart-base-to: #b9c0cd;
+    --like-heart-fill: #e5484d;
   }
 
   .dark {
@@ -83,6 +84,7 @@
     /* Post like heart: muted base layer behind the primary fill */
     --like-heart-base-from: #3a4152;
     --like-heart-base-to: #252a36;
+    --like-heart-fill: #f2555a;
   }
   * {
     @apply border-border;

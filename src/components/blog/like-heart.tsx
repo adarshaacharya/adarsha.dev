@@ -213,13 +213,13 @@ export function LikeHeart({
               <stop
                 offset="0"
                 style={{
-                  stopColor: "color-mix(in oklch, var(--primary) 72%, white)",
+                  stopColor: "color-mix(in oklch, var(--like-heart-fill) 72%, white)",
                 }}
               />
               <stop
                 offset="1"
                 style={{
-                  stopColor: "color-mix(in oklch, var(--primary) 78%, black)",
+                  stopColor: "color-mix(in oklch, var(--like-heart-fill) 78%, black)",
                 }}
               />
             </radialGradient>
@@ -283,7 +283,7 @@ export function LikeHeart({
       <span
         className={cn(
           "relative text-[15px] font-medium tabular-nums transition-colors",
-          mine > 0 ? "text-primary" : "text-muted-foreground",
+          mine > 0 ? "text-[var(--like-heart-fill)]" : "text-muted-foreground",
         )}
       >
         {total}

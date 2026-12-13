@@ -116,11 +116,13 @@ async function readPostLikes(
     sql: `
       SELECT
         COALESCE(SUM(count), 0) AS total,
-        COALESCE(SUM(CASE WHEN reader = :reader THEN count ELSE 0 END), 0) AS mine
+        COALESCE(SUM(CASE WHEN reader = ? THEN count ELSE 0 END), 0) AS mine
       FROM post_likes
-      WHERE slug = :slug
+      WHERE slug = ?
     `,
-    args: { slug, reader },
+    // Positional args: the serverless compat client binds named args in
+    // object order, not by name, which silently swapped reader and slug.
+    args: [reader, slug],
   });
   const row = result.rows[0];
 
@@ -141,11 +143,11 @@ export async function addPostLikes(slug: string, reader: string, n: number) {
   await db.execute({
     sql: `
       INSERT INTO post_likes (slug, reader, count)
-      VALUES (:slug, :reader, MIN(:n, :max))
+      VALUES (?, ?, MIN(?, ?))
       ON CONFLICT(slug, reader) DO UPDATE SET
-        count = MIN(post_likes.count + excluded.count, :max)
+        count = MIN(post_likes.count + excluded.count, ?)
     `,
-    args: { slug, reader, n, max: MAX_LIKES_PER_READER },
+    args: [slug, reader, n, MAX_LIKES_PER_READER, MAX_LIKES_PER_READER],
   });
 
   return readPostLikes(db, slug, reader);
