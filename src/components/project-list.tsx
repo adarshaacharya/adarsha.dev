@@ -63,7 +63,7 @@ export function ProjectList({ items, delayOffset = 0 }: Props) {
               </p>
             </div>
 
-            {item.repo && item.repo !== item.href ? (
+            {item.repo ? (
               <a
                 href={item.repo}
                 target="_blank"
